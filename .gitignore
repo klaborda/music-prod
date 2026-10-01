@@ -1,0 +1,47 @@
+# =============================================================================
+# MusicProduction — .gitignore
+#
+# Goal: only commit documentation (.md) and the Engram project marker (.engram/).
+# Do NOT commit installers, plugin binaries, SFZ libraries, archives, samples,
+# or license/key files.
+#
+# Strategy: ignore everything by default, then re-allow the few things we want.
+# Heavy directories are excluded LAST so they override the re-allow rules and
+# nothing inside them (not even a stray README.md) can be committed.
+# =============================================================================
+
+# --- Ignore everything by default, then re-allow what we want ---
+*
+!*/
+
+# File types we want tracked, anywhere outside explicitly excluded dirs
+!*.md
+!*.engram
+
+# Keep the Engram project marker directory tracked
+!.engram/
+!.engram/**
+
+# Keep this .gitignore itself tracked
+!.gitignore
+
+# --- Explicitly excluded directories (installers, plugins, libraries) ---
+# Listed last so they win over the !*/ re-allow rule above. Once a parent
+# directory is excluded here, git will not re-include anything under it.
+/Dexed/
+/KontaktInstallWine/
+/Nekobi/
+/niner-linux-x86_64/
+/sforzando/
+/sfz-libraries/
+/Sonic_Academy_KICK_2_V1.1.7/
+/tx16wx-install/
+/VitalInstaller/
+
+# --- Notes on loose files in the repo root ---
+# The whitelist above already ignores all non-.md/.engram loose files, so
+# none of these are committed:
+#   *.deb  *.exe  *.sh          (installers / scripts)
+#   *.zip  *.tar.gz  *.tar.xz   (archives)
+#   *.vitalbank                (plugin content banks)
+#   *.vkeyfile                 (license / key files)

@@ -1,0 +1,228 @@
+# REAPER Plugin Install Guide (Garuda Linux)
+
+Reference for installing audio plugins on this system, with the current inventory of installed plugins. Last updated 2026-09-30.
+
+---
+
+## Plugin formats on Linux
+
+| Format | Bundle layout | REAPER support | User install path |
+|---|---|---|---|
+| **VST3** | `Name.vst3/Contents/x86_64-linux/Name.so` | Native | `~/.vst3/` |
+| **LV2** | `Name.lv2/` (contains `.so`, `.ttl`) | Native | `~/.lv2/` |
+| **CLAP** | `Name.clap` (single file or bundle) | Native | `~/.clap/` |
+| **VST2 (native Linux)** | `Name.so` (single ELF file) | Native | `~/.vst/` |
+| **VST2 (Windows)** | `Name.dll` → yabridge `Name.so` shim | Via yabridge | `~/.vst/yabridge/` |
+| **REAPER extension** | `reaper_*.so` binary | Loaded at startup | `~/.config/REAPER/UserPlugins/` |
+| **ReaScript** | `.lua` / `.eel` scripts | Run from Action list | `~/.config/REAPER/Scripts/` |
+
+> This system's REAPER FX scan path: `~/.vst;~/.vst3` (set in `reaper.ini`, `vstpath=`). Both native Linux VST2 `.so` files and yabridge shims under `~/.vst/yabridge/` are picked up here.
+> System-wide plugins live in `/usr/lib/{vst3,lv2,clap}/` and are linked into the user folders via symlinks (see below).
+
+---
+
+## General install process
+
+### 1. Download
+Download the Linux build. Most plugins ship as a `.zip` / `.tar.gz` archive containing a `linux/` folder with `VST3/`, `LV2/`, and sometimes `CLAP/` subfolders (e.g. GATE-12, BYOD).
+
+### 2. Verify dependencies (recommended)
+Before installing a binary plugin, check that all its libraries resolve:
+```bash
+ldd /path/to/extracted/Name.so | grep "not found"
+```
+If anything is missing, install the dependency (Arch/Garuda: `sudo pacman -S <pkg>`). A missing entry means the plugin will silently fail to load in REAPER.
+
+> ⚠️ **Garuda/Arch libxml2 gotcha:** Rolling-release distros ship libxml2 2.15+ (soname `libxml2.so.16`), but some prebuilt REAPER extensions (e.g. ReaPack) link the old `libxml2.so.2`. Those must be built from source against the system libxml2. ReaImGui's prebuilt binary links the new soname and works as-is.
+
+### 3. Install to the user folder
+Copy the bundle (the whole `.vst3` / `.lv2` directory, or the `.clap` file) into the matching user folder:
+```bash
+# VST3 (copy the whole bundle directory)
+cp -r extracted/linux/VST3/Name.vst3 ~/.vst3/
+
+# LV2 (copy the whole bundle directory)
+cp -r extracted/linux/LV2/Name.lv2 ~/.lv2/
+
+# CLAP (copy the file or bundle)
+cp -r extracted/linux/CLAP/Name.clap ~/.clap/
+
+# Native Linux VST2 (single .so file)
+cp extracted/linux/Name.so ~/.vst/Name.so
+
+# Set executable bit on the binary inside
+chmod +x ~/.vst3/Name.vst3/Contents/x86_64-linux/*.so
+chmod +x ~/.lv2/Name.lv2/*.so
+chmod +x ~/.vst/Name.so
+```
+
+### 4. Make REAPER find it
+- **VST3 / VST2:** REAPER auto-scans `~/.vst3` and `~/.vst` on launch. If REAPER is running, trigger a rescan: `Options → Preferences → Plug-ins → VST → Clear cache/re-scan`, or simply restart REAPER.
+- **LV2 / CLAP:** Scanned automatically on launch; restart REAPER after adding one.
+- After scanning, the plugin appears in the **FX browser** — search by name and add it to a track's FX chain.
+
+### 5. (Optional) System-installed plugins via symlinks
+Plugins installed through pacman (e.g. `surge-xt`, `geonkick`, `sfizz`, `tx16wx`) land in `/usr/lib/{vst3,lv2,clap}/`. To make REAPER's user scan path find them without editing the scan path, symlink the bundle into the user folder:
+```bash
+ln -s /usr/lib/vst3/Surge\ XT.vst3        ~/.vst3/Surge\ XT.vst3
+ln -s /usr/lib/lv2/Surge\ XT.lv2          ~/.lv2/Surge\ XT.lv2
+ln -s /usr/lib/clap/Surge\ XT.clap        ~/.clap/Surge\ XT.clap
+```
+A symlink is enough — the host follows it into the real bundle. This keeps the package manager as the source of truth while exposing plugins to REAPER.
+
+---
+
+## Special cases
+
+### REAPER extensions (ReaPack, ReaImGui, SWS, …)
+These are `.so` binaries that REAPER loads at startup (they appear under the **Extensions** menu), not FX plugins. Install into `~/.config/REAPER/UserPlugins/` and **restart REAPER** (not just a rescan).
+
+- **ReaPack** on this system was built from source (`~/reapack-src/`) because the prebuilt binary links the old libxml2 soname. Build flags that worked: `cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=17` (the C++17 pin is required for GCC 16). The CMake install step auto-targets `~/.config/REAPER/UserPlugins/`.
+- **ReaImGui** prebuilt binary works as-is, but a manual binary-only install is incomplete — the `imgui.lua` API shim must also be placed where `reaper.ImGui_GetBuiltinPath()` points (`~/.config/REAPER/Scripts/ReaTeam Extensions/API/imgui.lua`), or Lua scripts that `require('imgui')` will fail. Installing ReaImGui through ReaPack handles this automatically.
+
+### ReaScripts / ReaPack packages
+Scripts (`.lua`, `.eel`) are installed via **ReaPack**: `Extensions → ReaPack → Import repositories…` (paste the **raw `index.xml` URL**, not the repo page URL) → `Extensions → ReaPack → Browse packages` → Install. They land in `~/.config/REAPER/Scripts/` and are run from the **Action list** (assign a shortcut to run them).
+
+### Windows VSTs via yabridge
+yabridge (installed: `yabridge 5.1.1` + `yabridgectl`) bridges Windows VST2/VST3 plugins to Linux hosts. Windows `.dll`s are stored under the Wine prefix (`~/.wine/drive_c/Program Files/Vstplugins/`), and yabridge generates matching `.so` shim files in `~/.vst/yabridge/`. After adding a new Windows plugin:
+```bash
+yabridgectl sync   # scan Wine prefix and (re)generate .so shims
+```
+REAPER then sees the bridged `.so` in `~/.vst/yabridge/` and loads the Windows plugin through Wine.
+
+### Portable AppImage plugins
+Apps like sforzando ship as AppImages with their plugins inside the squashfs. Extract/symlink the inner bundle into the user folder:
+```bash
+ln -s /home/klaborda/MusicProduction/sforzando/app/usr/lib/vst3/sforzando.vst3 ~/.vst3/sforzando.vst3
+ln -s /home/klaborda/MusicProduction/sforzando/app/usr/lib/clap/sforzando.clap  ~/.clap/sforzando.clap
+```
+
+#### sforzando: the Aria engine dependency (IMPORTANT)
+The sforzando VST3/CLAP `.so` files are **thin stubs** (~816KB) that `dlopen` the real Aria engine (`libAria.so`, ~5.9MB) at runtime. Without the engine reachable, REAPER shows the CLAPi as "can't be loaded" and the VST3 silently fails — the stub log says `Plogue Engine configuration engine path is empty!`. The engine lives in the AppImage extract at `~/MusicProduction/sforzando/app/opt/Plogue/Aria/libAria.so`. Two ways to make it reachable (either works):
+
+1. **User-local (no sudo) — engine path via HOME config.** Create `~/.config/Plogue/Aria/.config` with `"path": "/home/klaborda/MusicProduction/sforzando/app/opt/Plogue/Aria/libAria.so"` (and `base_dir`), plus `~/.config/Plogue/sforzando/.config` with the product `base_dir`. The stub reads these on load. This makes the engine initialize but leaves a non-fatal `Can't get base_dir from registry` warning for the default bank (the products registry hardcodes `/opt/Plogue/`). SFZ files still load and play fine.
+
+2. **Vendor-intended layout (one sudo, cleanest).** Symlink the whole Plogue folder to where the registry expects it:
+   ```bash
+   sudo ln -sfn /home/klaborda/MusicProduction/sforzando/app/opt/Plogue /opt/Plogue
+   ```
+   This resolves both the engine path AND the products registry, so the default bank + full GUI load cleanly. `/opt` is the standard Linux location for vendor app engines — the Aria engine is a shared app resource, not a VST plugin, so it does not belong in `~/.vst3`.
+
+> The standalone launcher is `~/MusicProduction/sforzando/sforzando.sh` (cd's into `app/opt/Plogue/sforzando` and execs `./sforzando`; requires `gtkmm3`). After fixing the engine path, restart REAPER (or re-scan VST3/CLAP) so it retries loading the stubs.
+
+### SFZ / sample libraries (loaded by sforzando, sfizz, or TX16Wx)
+SFZ libraries are **not** plugins — they're sample libraries (`.sfz` files + `.flac`/`.wav` samples) played by an SFZ player plugin. Store them outside the plugin scan paths to avoid clutter, e.g. `~/MusicProduction/sfz-libraries/`. To use one, add sforzando (or sfizz) as an FX on a track and open the `.sfz` file, or **register a `.bank.xml`** by dragging it onto the sforzando UI (gives a proper GUI + loading menu).
+```bash
+# Example: extracting a downloaded SFZ library
+unzip -q Big_Rusty_Drums_1100.zip -d ~/MusicProduction/sfz-libraries/Big_Rusty_Drums
+```
+Karoryfer's SFZ libraries (Big Rusty Drums, Drummer's Paradise, etc.) are the gold standard for free SFZ drums — see https://github.com/sfzinstruments or https://shop.karoryfer.com/pages/free-samples.
+
+### Drum samplers / percussion synths (no samples bundled with the install)
+Some drum instruments need samples dropped onto their pads (Sitala) or are pure synthesizers (Geonkick). These install like a normal plugin, but kit content lives in a separate data folder:
+- **Sitala** (native Linux VST2): factory kits ship in `/usr/share/sitala/kits/` (or `~/.local/share/sitala/kits/` for a user install). The `Clean 808.sitala` factory kit provides an instant 808 kit. Drag any 909/808 one-shots onto its 16 pads for custom kits.
+- **Geonkick** (percussion *synthesizer*): presets are `.geonkick` synth-parameter files, each typically a **single** percussive sound — not a full kit. Use the kit presets (`AVL-Drumkit`, `TimeKit`, `DigitalSamba` under `/usr/share/geonkick/presets/`) for a full kit, or stack one Geonkick instance per drum voice on separate tracks. To synthesize a 909-style kick from scratch: New → sine oscillator + pitch envelope + amp envelope + optional distortion.
+
+---
+
+## Current inventory
+
+### VST3 — `~/.vst3/` (11 entries)
+| Plugin | Install method | Target |
+|---|---|---|
+| BYOD | Bundle (copy) | `~/.vst3/BYOD.vst3` |
+| Dexed | Bundle (copy) | `~/.vst3/Dexed.vst3` |
+| GATE-12 | Bundle (copy) | `~/.vst3/GATE-12.vst3` |
+| Geonkick | Symlink → system | `/usr/lib/vst3/Geonkick.vst3` — percussion *synth* (not sample player); kit presets `AVL-Drumkit`/`TimeKit` in `/usr/share/geonkick/presets/`, 34-out VSTi |
+| Nekobi | Bundle (copy) | `~/.vst3/Nekobi.vst3` |
+| niner | Bundle (copy) | `~/.vst3/niner.vst3` |
+| sfizz | Symlink → system | `/usr/lib/vst3/sfizz.vst3` |
+| sforzando | Symlink → AppImage | `~/MusicProduction/sforzando/app/usr/lib/vst3/sforzando.vst3` — thin stub; needs Aria engine reachable (see "sforzando: the Aria engine dependency" above) |
+| Surge XT | Symlink → system | `/usr/lib/vst3/Surge XT.vst3` |
+| Surge XT Effects | Symlink → system | `/usr/lib/vst3/Surge XT Effects.vst3` |
+| TX16Wx | Symlink → system | `/usr/lib/vst3/TX16Wx.vst3` |
+
+### LV2 — `~/.lv2/` (4 entries)
+| Plugin | Install method | Target |
+|---|---|---|
+| BYOD | Bundle (copy) | `~/.lv2/BYOD.lv2` |
+| GATE-12 | Bundle (copy) | `~/.lv2/GATE-12.lv2` |
+| Surge XT | Symlink → system | `/usr/lib/lv2/Surge XT.lv2` |
+| Surge XT Effects | Symlink → system | `/usr/lib/lv2/Surge XT Effects.lv2` |
+
+### CLAP — `~/.clap/` (5 entries)
+| Plugin | Install method | Target |
+|---|---|---|
+| BYOD | File (copy) | `~/.clap/BYOD.clap` |
+| niner | File (copy) | `~/.clap/niner.clap` |
+| sforzando | Symlink → AppImage | `~/MusicProduction/sforzando/app/usr/lib/clap/sforzando.clap` — same Aria engine dependency as the VST3 |
+| Surge XT | Symlink → system | `/usr/lib/clap/Surge XT.clap` |
+| Surge XT Effects | Symlink → system | `/usr/lib/clap/Surge XT Effects.clap` |
+
+### VST2 (native Linux) — `~/.vst/` (1 entry)
+Native Linux VST2 plugins (ELF `.so` files, not yabridge shims). REAPER scans `~/.vst/` directly.
+| Plugin | Install method | Target | Notes |
+|---|---|---|---|
+| Sitala 1.0.9 | Extracted from `.deb` (copy) | `~/.vst/Sitala.so` | Last native Linux build (2.x is paid, Win/Mac only — runs via yabridge per reports). Standalone at `~/.local/bin/sitala`, factory kits at `~/.local/share/sitala/kits/` (incl. `Clean 808.sitala`). Harmless `libcurl-gnutls.so.4` version warning at launch. |
+
+### VST2 (Windows, via yabridge) — `~/.vst/yabridge/` (4 plugins)
+yabridgectl manages these; `.dll`s live in the Wine prefix, `.so` shims live here.
+| Plugin | Windows DLL location |
+|---|---|
+| Cthulhu | `~/.wine/drive_c/Program Files/Vstplugins/Cthulhu_x64.dll` |
+| FM8 | `~/.wine/drive_c/Program Files/Native Instruments/VSTPlugins 64 bit/FM8.dll` |
+| FM8 FX | `~/.wine/drive_c/Program Files/Native Instruments/VSTPlugins 64 bit/FM8 FX.dll` |
+| Kick 2 | `~/.wine/drive_c/Program Files/Vstplugins/Kick 2 x64.dll` |
+
+### REAPER extensions — `~/.config/REAPER/UserPlugins/` (2)
+| Extension | Source | Notes |
+|---|---|---|
+| ReaPack v1.2.6 | Built from source (Codeberg) | Required because prebuilt links old libxml2 soname. Provides `Extensions → ReaPack`. |
+| ReaImGui 0.10.0.5 | Prebuilt binary (Codeberg) + `imgui.lua` shim | Binary at `UserPlugins/`, shim at `Scripts/ReaTeam Extensions/API/imgui.lua`. Required by Fluent MIDI Editor. |
+
+### ReaScripts — `~/.config/REAPER/Scripts/` (3 sources)
+| Source | Contents |
+|---|---|
+| Cockos | Default theme adjuster images (bundled with REAPER) |
+| Fluent MIDI Editor | Multi-track piano-roll editor (ReaPack package, 17 Lua files). Run "Fluent MIDI Editor - Open" from the Action list. |
+| ReaTeam Extensions | `API/imgui.lua` — the ReaImGui Lua loader shim. |
+
+### SFZ / sample libraries — `~/MusicProduction/sfz-libraries/` (3 libraries)
+Sample libraries played by an SFZ player plugin (sforzando / sfizz / TX16Wx). Not scanned as plugins — load the `.sfz` directly, or register the `.bank.xml` with sforzando for the full GUI.
+| Library | Size | Source | Notes |
+|---|---|---|---|
+| Big Rusty Drums | 707M | https://github.com/sfzinstruments/karoryfer.big-rusty-drums (v1.100, free/CC) | 4466 FLAC samples, 1980s Polish kit. Programs in `Programs/` (01-full, 02-basic, 03-kick, 04-snare, 05-toms, 06-hihat, 07-cymbals, 08-noises; plus `default/`, `ekit/` variants). Rich CC control (CC4 hi-hat, CC25-28 sticking, CC30+ toms). Drag `Big Rusty Drums.bank.xml` onto sforzando to register. Requires sforzando 1.933+. |
+| SalamanderGrandPiano | 1.4G | https://github.com/sfzinstruments/salamander-grand-piano | Grand piano. |
+| SplendidGrandPiano | 145M | https://github.com/sfzinstruments/splendid-grand-piano | Smaller grand piano. |
+
+---
+
+## Quick reference: common commands
+
+```bash
+# Inspect a downloaded archive before installing
+unzip -l plugin-linux.zip
+
+# Verify a plugin's library dependencies
+ldd ~/.vst3/Name.vst3/Contents/x86_64-linux/*.so | grep "not found"
+ldd ~/.lv2/Name.lv2/*.so                       | grep "not found"
+
+# Install VST3 / LV2 / CLAP / native VST2 from an extracted archive
+cp -r extracted/linux/VST3/Name.vst3 ~/.vst3/
+cp -r extracted/linux/LV2/Name.lv2   ~/.lv2/
+cp -r extracted/linux/CLAP/Name.clap ~/.clap/
+cp    extracted/linux/Name.so        ~/.vst/   # native Linux VST2
+chmod +x ~/.vst3/Name.vst3/Contents/x86_64-linux/*.so ~/.lv2/Name.lv2/*.so ~/.vst/Name.so
+
+# Extract an SFZ sample library for sforzando/sfizz to play
+unzip -q Library.zip -d ~/MusicProduction/sfz-libraries/LibraryName
+
+# Symlink a system-installed plugin into the user folder
+ln -s /usr/lib/vst3/Name.vst3 ~/.vst3/Name.vst3
+
+# Re-sync yabridge after adding a Windows plugin
+yabridgectl sync
+
+# Remove a plugin
+rm -rf ~/.vst3/Name.vst3   # then re-scan in REAPER
+```
