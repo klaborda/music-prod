@@ -127,7 +127,7 @@ Some drum instruments need samples dropped onto their pads (Sitala) or are pure 
 
 ## Current inventory
 
-### VST3 — `~/.vst3/` (11 entries)
+### VST3 — `~/.vst3/` (12 entries)
 | Plugin | Install method | Target |
 |---|---|---|
 | BYOD | Bundle (copy) | `~/.vst3/BYOD.vst3` |
@@ -141,6 +141,7 @@ Some drum instruments need samples dropped onto their pads (Sitala) or are pure 
 | Surge XT | Symlink → system | `/usr/lib/vst3/Surge XT.vst3` |
 | Surge XT Effects | Symlink → system | `/usr/lib/vst3/Surge XT Effects.vst3` |
 | TX16Wx | Symlink → system | `/usr/lib/vst3/TX16Wx.vst3` |
+| Vital | Bundle (copy) | `~/.vst3/Vital.vst3` — spectral wavetable synth; extracted from `~/MusicProduction/VitalInstaller/` (official Linux build). Factory presets in `~/MusicProduction/FactoryContent.vitalbank` (load via Vital's UI). Standalone at `~/.local/bin/vital`. |
 
 ### LV2 — `~/.lv2/` (4 entries)
 | Plugin | Install method | Target |
@@ -150,7 +151,7 @@ Some drum instruments need samples dropped onto their pads (Sitala) or are pure 
 | Surge XT | Symlink → system | `/usr/lib/lv2/Surge XT.lv2` |
 | Surge XT Effects | Symlink → system | `/usr/lib/lv2/Surge XT Effects.lv2` |
 
-### CLAP — `~/.clap/` (5 entries)
+### CLAP — `~/.clap/` (6 entries)
 | Plugin | Install method | Target |
 |---|---|---|
 | BYOD | File (copy) | `~/.clap/BYOD.clap` |
@@ -158,12 +159,14 @@ Some drum instruments need samples dropped onto their pads (Sitala) or are pure 
 | sforzando | Symlink → AppImage | `~/MusicProduction/sforzando/app/usr/lib/clap/sforzando.clap` — same Aria engine dependency as the VST3 |
 | Surge XT | Symlink → system | `/usr/lib/clap/Surge XT.clap` |
 | Surge XT Effects | Symlink → system | `/usr/lib/clap/Surge XT Effects.clap` |
+| Vital | File (copy) | `~/.clap/Vital.clap` — spectral wavetable synth; see VST3 row for install source. |
 
-### VST2 (native Linux) — `~/.vst/` (1 entry)
+### VST2 (native Linux) — `~/.vst/` (2 entries)
 Native Linux VST2 plugins (ELF `.so` files, not yabridge shims). REAPER scans `~/.vst/` directly.
 | Plugin | Install method | Target | Notes |
 |---|---|---|---|
 | Sitala 1.0.9 | Extracted from `.deb` (copy) | `~/.vst/Sitala.so` | Last native Linux build (2.x is paid, Win/Mac only — runs via yabridge per reports). Standalone at `~/.local/bin/sitala`, factory kits at `~/.local/share/sitala/kits/` (incl. `Clean 808.sitala`). Harmless `libcurl-gnutls.so.4` version warning at launch. |
+| Vital | Bundle (copy) | `~/.vst/Vital.so` | Spectral wavetable synth; extracted from `~/MusicProduction/VitalInstaller/` (official Linux build). All formats installed (VST3/CLAP/VST2); standalone at `~/.local/bin/vital`. |
 
 ### VST2 (Windows, via yabridge) — `~/.vst/yabridge/` (4 plugins)
 yabridgectl manages these; `.dll`s live in the Wine prefix, `.so` shims live here.
