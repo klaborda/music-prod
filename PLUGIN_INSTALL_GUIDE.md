@@ -190,13 +190,14 @@ yabridgectl manages these; `.dll`s live in the Wine prefix, `.so` shims live her
 | Fluent MIDI Editor | Multi-track piano-roll editor (ReaPack package, 17 Lua files). Run "Fluent MIDI Editor - Open" from the Action list. |
 | ReaTeam Extensions | `API/imgui.lua` — the ReaImGui Lua loader shim. |
 
-### SFZ / sample libraries — `~/MusicProduction/sfz-libraries/` (3 libraries)
+### SFZ / sample libraries — `~/MusicProduction/sfz-libraries/` (4 libraries)
 Sample libraries played by an SFZ player plugin (sforzando / sfizz / TX16Wx). Not scanned as plugins — load the `.sfz` directly, or register the `.bank.xml` with sforzando for the full GUI.
 | Library | Size | Source | Notes |
 |---|---|---|---|
 | Big Rusty Drums | 707M | https://github.com/sfzinstruments/karoryfer.big-rusty-drums (v1.100, free/CC) | 4466 FLAC samples, 1980s Polish kit. Programs in `Programs/` (01-full, 02-basic, 03-kick, 04-snare, 05-toms, 06-hihat, 07-cymbals, 08-noises; plus `default/`, `ekit/` variants). Rich CC control (CC4 hi-hat, CC25-28 sticking, CC30+ toms). Drag `Big Rusty Drums.bank.xml` onto sforzando to register. Requires sforzando 1.933+. |
 | SalamanderGrandPiano | 1.4G | https://github.com/sfzinstruments/salamander-grand-piano | Grand piano. |
 | SplendidGrandPiano | 145M | https://github.com/sfzinstruments/splendid-grand-piano | Smaller grand piano. |
+| TR-909 Detroit | 5.8M | https://oramics.github.io/sampled/DM/TR-909/Detroit/ (free) | 14× 24-bit/44.1kHz stereo WAV one-shots (Roland TR-909 recorded via API + Neve). Custom `.sfz` at `TR-909 Detroit.sfz` maps all 14 to standard GM drum keys 35-51 (kick×2, snare, rim, clap×2, toms×2, hi-hats×4, crash, ride). Samples in `samples/`; load the `.sfz` in sforzando/sfizz/TX16Wx. Note: `ride.wav` and `tom-l.wav` are coincidentally identical byte size but distinct audio (different MD5s). |
 
 ---
 
