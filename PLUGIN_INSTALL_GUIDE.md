@@ -1,6 +1,6 @@
 # REAPER Plugin Install Guide (Garuda Linux)
 
-Reference for installing audio plugins on this system, with the current inventory of installed plugins. Last updated 2026-09-30.
+Reference for installing audio plugins on this system, with the current inventory of installed plugins. Last updated 2026-10-15.
 
 ---
 
@@ -123,19 +123,34 @@ Some drum instruments need samples dropped onto their pads (Sitala) or are pure 
 - **Sitala** (native Linux VST2): factory kits ship in `/usr/share/sitala/kits/` (or `~/.local/share/sitala/kits/` for a user install). The `Clean 808.sitala` factory kit provides an instant 808 kit. Drag any 909/808 one-shots onto its 16 pads for custom kits.
 - **Geonkick** (percussion *synthesizer*): presets are `.geonkick` synth-parameter files, each typically a **single** percussive sound — not a full kit. Use the kit presets (`AVL-Drumkit`, `TimeKit`, `DigitalSamba` under `/usr/share/geonkick/presets/`) for a full kit, or stack one Geonkick instance per drum voice on separate tracks. To synthesize a 909-style kick from scratch: New → sine oscillator + pitch envelope + amp envelope + optional distortion.
 
+### Serum 2 (Linux Beta — no installer)
+Xfer ships Serum 2 Linux as a bare `.vst3` bundle inside a `.tar.xz`, with **no installer** and a **separate** factory-presets archive. Requirements: AVX2 CPU, GLIBC ≥2.38, a DAW supporting VST3 `IPluginFactory3::setHostContext` + X11, and `kdialog`/`zenity` for file dialogs.
+```bash
+# 1. Plugin bundle -> ~/.vst3 (native VST3, NOT yabridge)
+tar -xJf Serum2_Linux_Beta_*.tar.xz -C ~/.vst3
+
+# 2. Factory presets -> ~/Documents/Xfer/Serum 2 Presets
+mkdir -p ~/Documents/Xfer
+tar -xzf Serum_2_Presets_*.tar.gz -C ~/Documents/Xfer
+```
+The bundle exposes two classes: `Serum 2` (instrument) and `Serum 2 FX`. On first launch Serum looks for `~/Documents/Xfer/Serum 2 Presets`; if missing it prompts you to locate the folder (any writable path works). Verify deps with `ldd ~/.vst3/Serum2.vst3/Contents/x86_64-linux/Serum2.so | grep "not found"`. **Wayland note:** Serum is X11-only; on a Wayland session run REAPER under XWayland (GDK_BACKEND=x11 or a full X11 session). Beta support is via Discord `#linux-testing`, not Xfer support.
+
 ---
 
 ## Current inventory
 
-### VST3 — `~/.vst3/` (12 entries)
+### VST3 — `~/.vst3/` (15 entries)
 | Plugin | Install method | Target |
 |---|---|---|
 | BYOD | Bundle (copy) | `~/.vst3/BYOD.vst3` |
+| LSP Plugins | Symlink → system | `/usr/lib/vst3/lsp-plugins.vst3` — single bundle containing all LSP plugins (EQs, compressors, limiters, analyzers, etc.); installed via `pacman -S lsp-plugins-vst3` (Arch `extra`, v1.2.35). LV2/CLAP sub-packages not installed. |
 | Dexed | Bundle (copy) | `~/.vst3/Dexed.vst3` |
 | GATE-12 | Bundle (copy) | `~/.vst3/GATE-12.vst3` |
 | Geonkick | Symlink → system | `/usr/lib/vst3/Geonkick.vst3` — percussion *synth* (not sample player); kit presets `AVL-Drumkit`/`TimeKit` in `/usr/share/geonkick/presets/`, 34-out VSTi |
 | Nekobi | Bundle (copy) | `~/.vst3/Nekobi.vst3` |
+| PaulXStretch | Bundle (copy) | `~/.vst3/PaulXStretch.vst3` — extreme time-stretching/spectral FX (v1.6.0, native Linux, GPL-3.0). No prebuilt Linux binary ships on GitHub releases (only Mac/Win); built from the AUR `paulxstretch` PKGBUILD via `makepkg -f` and copied into user dirs (the final `pacman -U` system install needs sudo, so it was installed as a user-local copy instead). All three formats installed: VST3, CLAP, standalone (`~/.local/bin/paulxstretch`). |
 | niner | Bundle (copy) | `~/.vst3/niner.vst3` |
+| Serum 2 | Bundle (copy) | `~/.vst3/Serum2.vst3` — Xfer wavetable synth (Linux Beta, plugin v2.1.5, VST SDK 3.7.12). No installer: `tar -xJf Serum2_Linux_Beta_*.tar.xz -C ~/.vst3`. Bundle ships both `Serum 2` (instrument) and `Serum 2 FX` classes. Requires AVX2 CPU, GLIBC ≥2.38, and **X11** — under a Wayland session launch REAPER via XWayland. Factory presets in `~/Documents/Xfer/Serum 2 Presets/` (extract of `Serum_2_Presets_2.1.4.tar.gz`, 1.4 GB). Download archives kept in `~/MusicProduction/`. |
 | sfizz | Symlink → system | `/usr/lib/vst3/sfizz.vst3` |
 | sforzando | Symlink → AppImage | `~/MusicProduction/sforzando/app/usr/lib/vst3/sforzando.vst3` — thin stub; needs Aria engine reachable (see "sforzando: the Aria engine dependency" above) |
 | Surge XT | Symlink → system | `/usr/lib/vst3/Surge XT.vst3` |
@@ -151,11 +166,12 @@ Some drum instruments need samples dropped onto their pads (Sitala) or are pure 
 | Surge XT | Symlink → system | `/usr/lib/lv2/Surge XT.lv2` |
 | Surge XT Effects | Symlink → system | `/usr/lib/lv2/Surge XT Effects.lv2` |
 
-### CLAP — `~/.clap/` (6 entries)
+### CLAP — `~/.clap/` (7 entries)
 | Plugin | Install method | Target |
 |---|---|---|
 | BYOD | File (copy) | `~/.clap/BYOD.clap` |
 | niner | File (copy) | `~/.clap/niner.clap` |
+| PaulXStretch | File (copy) | `~/.clap/PaulXStretch.clap` — see VST3 row; built from AUR PKGBUILD, copied user-local. |
 | sforzando | Symlink → AppImage | `~/MusicProduction/sforzando/app/usr/lib/clap/sforzando.clap` — same Aria engine dependency as the VST3 |
 | Surge XT | Symlink → system | `/usr/lib/clap/Surge XT.clap` |
 | Surge XT Effects | Symlink → system | `/usr/lib/clap/Surge XT Effects.clap` |
@@ -168,20 +184,34 @@ Native Linux VST2 plugins (ELF `.so` files, not yabridge shims). REAPER scans `~
 | Sitala 1.0.9 | Extracted from `.deb` (copy) | `~/.vst/Sitala.so` | Last native Linux build (2.x is paid, Win/Mac only — runs via yabridge per reports). Standalone at `~/.local/bin/sitala`, factory kits at `~/.local/share/sitala/kits/` (incl. `Clean 808.sitala`). Harmless `libcurl-gnutls.so.4` version warning at launch. |
 | Vital | Bundle (copy) | `~/.vst/Vital.so` | Spectral wavetable synth; extracted from `~/MusicProduction/VitalInstaller/` (official Linux build). All formats installed (VST3/CLAP/VST2); standalone at `~/.local/bin/vital`. |
 
-### VST2 (Windows, via yabridge) — `~/.vst/yabridge/` (4 plugins)
+### VST3 (Windows, via yabridge) — Wine prefix `~/.wine/drive_c/Program Files/Common Files/VST3/`
+yabridgectl manages these; Windows `.vst3` files live in the Wine prefix, yabridge generates matching `.so` shims in `~/.vst3/yabridge/`. REAPER scans `~/.vst3` and picks up the shims. Re-run `yabridgectl sync` after adding one.
+| Plugin | Windows VST3 location | Notes |
+|---|---|---|
+| Iota Mini | `~/.wine/drive_c/Program Files/Common Files/VST3/Iota Mini.vst3` | Free synth (Angelic Vibes). Extracted from `~/MusicProduction/Iota-Mini-PC.zip`. Also installed as VST2 (see below). Factory presets (`.mse`) at `~/MusicProduction/Iota-Mini-PC/Iota Mini Presets/` — on first load the plugin prompts "choose folder"; point it there. Do not move that folder. |
+| Kick 2 x64 | `~/.wine/drive_c/Program Files/Common Files/VST3/Kick 2 x64.vst3` | Also installed as VST2 (see below). |
+| Kontakt 8 | `~/.wine/drive_c/Program Files/Common Files/VST3/Kontakt 8.vst3` | NI sampler; activation documented in `PLUGIN_ACTIVATION_GUIDE.md`. |
+| SPAN | `~/.wine/drive_c/Program Files/Common Files/VST3/SPAN.vst3` | Voxengo free FFT spectrum analyzer (v3.24). No native Linux build — Windows VST3 only. Installed silently via Wine: `wine VoxengoSPAN_324_Win32_64_VST_VST3_AAX_setup.exe /S` (NSIS installer; no VST2 shipped, only VST3 + AAX). Docs at `C:\Program Files\Voxengo\Voxengo SPAN\`. Installer kept in `~/MusicProduction/`. |
+| STFU | `~/.wine/drive_c/Program Files/Common Files/VST3/STFU.vst3` | ZEEK free volume shaper / sidechainer (v1.0.4). VST3-only, Windows x64 — **no native Linux build**, runs via yabridge. Single-file VST3 (not a bundle). Installed silently via Wine: `wine STFU-v1.0.4-setup-win-x64.exe /S` (NSIS installer; download `https://zeeks.app/releases/v1.0.4/STFU-v1.0.4-setup-win-x64.exe`). Uninstaller at `C:\ProgramData\ZEEK\STFU\uninstall\`. Installer kept in `~/MusicProduction/`. |
+| ValhallaRoom | `~/.wine/drive_c/Program Files/Common Files/VST3/ValhallaRoom.vst3` | Reverb; licensed via `*.vkeyfile` (see activation guide). |
+| ValhallaVintageVerb | `~/.wine/drive_c/Program Files/Common Files/VST3/ValhallaVintageVerb.vst3` | Reverb; licensed via `*.vkeyfile` (see activation guide). |
+
+### VST2 (Windows, via yabridge) — `~/.vst/yabridge/` (5 plugins)
 yabridgectl manages these; `.dll`s live in the Wine prefix, `.so` shims live here.
 | Plugin | Windows DLL location |
 |---|---|
 | Cthulhu | `~/.wine/drive_c/Program Files/Vstplugins/Cthulhu_x64.dll` |
 | FM8 | `~/.wine/drive_c/Program Files/Native Instruments/VSTPlugins 64 bit/FM8.dll` |
 | FM8 FX | `~/.wine/drive_c/Program Files/Native Instruments/VSTPlugins 64 bit/FM8 FX.dll` |
+| Iota Mini | `~/.wine/drive_c/Program Files/Vstplugins/Iota Mini.dll` — free synth (Angelic Vibes); also installed as VST3 (see above). Presets at `~/MusicProduction/Iota-Mini-PC/Iota Mini Presets/`. |
 | Kick 2 | `~/.wine/drive_c/Program Files/Vstplugins/Kick 2 x64.dll` |
 
-### REAPER extensions — `~/.config/REAPER/UserPlugins/` (2)
+### REAPER extensions — `~/.config/REAPER/UserPlugins/` (3)
 | Extension | Source | Notes |
 |---|---|---|
 | ReaPack v1.2.6 | Built from source (Codeberg) | Required because prebuilt links old libxml2 soname. Provides `Extensions → ReaPack`. |
 | ReaImGui 0.10.0.5 | Prebuilt binary (Codeberg) + `imgui.lua` shim | Binary at `UserPlugins/`, shim at `Scripts/ReaTeam Extensions/API/imgui.lua`. Required by Fluent MIDI Editor. |
+| SWS 2.14.0.7 | Prebuilt binary (`sws-2.14.0.7-Linux-x86_64.tar.xz`) | Extracted over `~/.config/REAPER/`: `reaper_sws-x86_64.so` → `UserPlugins/`, `sws_python*.py` → `Scripts/`, 82 groove files → `Data/Grooves/`. No missing `ldd` deps. Restart REAPER to load. |
 
 ### ReaScripts — `~/.config/REAPER/Scripts/` (3 sources)
 | Source | Contents |
