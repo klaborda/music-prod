@@ -1,6 +1,6 @@
 # REAPER Plugin Install Guide (Garuda Linux)
 
-Reference for installing audio plugins on this system, with the current inventory of installed plugins. Last updated 2026-10-15.
+Reference for installing audio plugins on this system, with the current inventory of installed plugins. Last updated 2026-10-20.
 
 ---
 
@@ -89,6 +89,22 @@ yabridge (installed: `yabridge 5.1.1` + `yabridgectl`) bridges Windows VST2/VST3
 yabridgectl sync   # scan Wine prefix and (re)generate .so shims
 ```
 REAPER then sees the bridged `.so` in `~/.vst/yabridge/` and loads the Windows plugin through Wine.
+
+#### ⚠️ Known issue: bridged plugin GUIs unresponsive under Wayland + Wine 10/11
+On this system REAPER runs under **KDE Plasma on Wayland** (`XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-0`, XWayland available as `DISPLAY=:0`). Wine is `wine-staging 11.19` (Wine 9.22+ introduced a change in editor-window embedding). Symptom: a bridged VST's GUI opens and the plugin's audio works, but the **entire editor window ignores all mouse/keyboard input**. Confirmed affected plugins on this machine: **Kick 2** (VST3 + VST2) and **STFU** (VST3). The plugin itself is fine — this is an embedding/input regression, not a bad install.
+
+Root cause: yabridge 5.1.1 (latest stable as of Oct 2026) does **not** yet contain the fix. XEMBED of the Wine editor window into REAPER's XWayland window loses pointer events under KWin + XWayland. The fix lives only on the yabridge dev branch `new-wine10-embedding` (PR #405, tracking issues #409/#393).
+
+**Workarounds (no install):**
+- `Alt+Shift+F12` to toggle KWin compositing off, then click in the plugin window (sometimes restores pointer events).
+- Move/resize the editor window first (cursor-offset variant of the bug).
+
+**Real fixes:**
+1. **Run REAPER under an X11 session.** Install `plasma-workspace-x11` (pulls `kwin_x11`; not currently installed), then at the SDDM login screen pick **"Plasma (X11)"** before logging in. Confirm with `echo $XDG_SESSION_TYPE` → `x11`. Under plain X11, yabridge's XEMBED works correctly and all bridged plugin GUIs become interactive. Most robust fix — resolves every bridged plugin at once.
+2. **Install yabridge `new-wine10-embedding` dev build** (GitHub Actions automated builds for PR #405). Override `yabridge.path` in `~/.config/yabridgectl/config.toml` to point at the new `yabridge` binary, then `yabridgectl sync`. Keeps the Wayland session but runs a dev yabridge.
+
+> Note: STFU ships VST3-only, so the "try the VST2 build instead" workaround that sometimes helps for Kick 2 is **not** available for STFU.
+> Note: Serum 2 (native Linux VST3, not bridged) is also X11-only — under a Wayland session launch REAPER via XWayland (`GDK_BACKEND=x11`) or use a full X11 session. Running an X11 session fixes both Serum 2 and the yabridge regression simultaneously.
 
 ### Portable AppImage plugins
 Apps like sforzando ship as AppImages with their plugins inside the squashfs. Extract/symlink the inner bundle into the user folder:
@@ -189,6 +205,7 @@ yabridgectl manages these; Windows `.vst3` files live in the Wine prefix, yabrid
 | Plugin | Windows VST3 location | Notes |
 |---|---|---|
 | Iota Mini | `~/.wine/drive_c/Program Files/Common Files/VST3/Iota Mini.vst3` | Free synth (Angelic Vibes). Extracted from `~/MusicProduction/Iota-Mini-PC.zip`. Also installed as VST2 (see below). Factory presets (`.mse`) at `~/MusicProduction/Iota-Mini-PC/Iota Mini Presets/` — on first load the plugin prompts "choose folder"; point it there. Do not move that folder. |
+| ISOL8 | `~/.wine/drive_c/Program Files/Common Files/VST3/TBProAudio/ISOL8.vst3` | TBProAudio free mix-monitoring tool (v2.9.4, 5-band solo/mute splitter). Windows-only (no native Linux build). Installed silently via Wine: `wine ISOL8_Installer.exe /VERYSILENT /SP- /NORESTART /SUPPRESSMSGBOXES /NOCANCEL` (Inno Setup installer inside `ISOL8_Installer_WIN_294.zip`; GPU build, OpenGL GUI). Installer also drops a VST2 at `C:\Program Files\Steinberg\VSTPlugins\TBProAudio\ISOL8.dll` and AAX — both outside yabridge's scan paths, so only the VST3 is bridged. Uninstaller at `C:\Program Files\TBProAudio\ISOL8\unins000.exe`. Installer archive kept in `~/MusicProduction/`. |
 | Kick 2 x64 | `~/.wine/drive_c/Program Files/Common Files/VST3/Kick 2 x64.vst3` | Also installed as VST2 (see below). |
 | Kontakt 8 | `~/.wine/drive_c/Program Files/Common Files/VST3/Kontakt 8.vst3` | NI sampler; activation documented in `PLUGIN_ACTIVATION_GUIDE.md`. |
 | SPAN | `~/.wine/drive_c/Program Files/Common Files/VST3/SPAN.vst3` | Voxengo free FFT spectrum analyzer (v3.24). No native Linux build — Windows VST3 only. Installed silently via Wine: `wine VoxengoSPAN_324_Win32_64_VST_VST3_AAX_setup.exe /S` (NSIS installer; no VST2 shipped, only VST3 + AAX). Docs at `C:\Program Files\Voxengo\Voxengo SPAN\`. Installer kept in `~/MusicProduction/`. |
