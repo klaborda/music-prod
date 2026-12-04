@@ -1,6 +1,19 @@
-# REAPER Plugin Install Guide (Garuda Linux)
+# REAPER Plugin Install Guide
 
-Reference for installing audio plugins on this system, with the current inventory of installed plugins. Last updated 2026-10-20.
+Reference for installing audio plugins, with the current inventory of installed plugins per machine. Last updated 2026-12-03.
+
+## Systems covered
+
+| | **Desktop** | **Laptop** |
+|---|---|---|
+| Distro | Garuda Linux (Arch) | Fedora 45 |
+| Package manager | `pacman` | `dnf` (dnf5) |
+| REAPER | installed (see inventory below) | REAPER 7.86 at `~/opt/reaper/REAPER/`, `reaper` symlinked into `~/.local/bin/` |
+| REAPER config | `~/.config/REAPER/` | `~/.config/REAPER/` — same `vstpath=~/.vst;~/.vst3` scan path; no extensions/scripts installed yet |
+| Display session | KDE Plasma on Wayland (X11 session available) | Wayland only (`/usr/share/xsessions/` is empty — no X11 session option installed) |
+| Wine / yabridge | `wine-staging 11.19` + `yabridge 5.1.1` | not installed (`wine 11.22` is available via `sudo dnf install wine`; yabridge is **not** in Fedora repos) |
+
+Distro-specific steps are marked **Garuda/Arch** or **Fedora** where they differ; everything else applies to both machines.
 
 ---
 
@@ -31,9 +44,11 @@ Before installing a binary plugin, check that all its libraries resolve:
 ```bash
 ldd /path/to/extracted/Name.so | grep "not found"
 ```
-If anything is missing, install the dependency (Arch/Garuda: `sudo pacman -S <pkg>`). A missing entry means the plugin will silently fail to load in REAPER.
+If anything is missing, install the dependency (**Garuda/Arch:** `sudo pacman -S <pkg>`; **Fedora:** `sudo dnf install <pkg>`). A missing entry means the plugin will silently fail to load in REAPER.
 
-> ⚠️ **Garuda/Arch libxml2 gotcha:** Rolling-release distros ship libxml2 2.15+ (soname `libxml2.so.16`), but some prebuilt REAPER extensions (e.g. ReaPack) link the old `libxml2.so.2`. Those must be built from source against the system libxml2. ReaImGui's prebuilt binary links the new soname and works as-is.
+> ⚠️ **Garuda/Arch libxml2 gotcha:** Rolling-release Arch ships libxml2 2.15+ (soname `libxml2.so.16`), but some prebuilt REAPER extensions (e.g. ReaPack) link the old `libxml2.so.2`. Those must be built from source against the system libxml2. ReaImGui's prebuilt binary links the new soname and works as-is.
+>
+> **Fedora 45:** both sonames are present (`libxml2.so.2` and `libxml2.so.16`), so prebuilt extensions that link either one are expected to resolve — verify with `ldd | grep "not found"` before building anything from source.
 
 ### 3. Install to the user folder
 Copy the bundle (the whole `.vst3` / `.lv2` directory, or the `.clap` file) into the matching user folder:
@@ -62,13 +77,15 @@ chmod +x ~/.vst/Name.so
 - After scanning, the plugin appears in the **FX browser** — search by name and add it to a track's FX chain.
 
 ### 5. (Optional) System-installed plugins via symlinks
-Plugins installed through pacman (e.g. `surge-xt`, `geonkick`, `sfizz`, `tx16wx`) land in `/usr/lib/{vst3,lv2,clap}/`. To make REAPER's user scan path find them without editing the scan path, symlink the bundle into the user folder:
+Plugins installed through the package manager (e.g. `surge-xt`, `geonkick`, `sfizz`, `tx16wx` on Garuda) land in `/usr/lib/{vst3,lv2,clap}/`. To make REAPER's user scan path find them without editing the scan path, symlink the bundle into the user folder:
 ```bash
 ln -s /usr/lib/vst3/Surge\ XT.vst3        ~/.vst3/Surge\ XT.vst3
 ln -s /usr/lib/lv2/Surge\ XT.lv2          ~/.lv2/Surge\ XT.lv2
 ln -s /usr/lib/clap/Surge\ XT.clap        ~/.clap/Surge\ XT.clap
 ```
 A symlink is enough — the host follows it into the real bundle. This keeps the package manager as the source of truth while exposing plugins to REAPER.
+
+> **Fedora 45 package availability (verified):** `lsp-plugins-vst3` is packaged (`dnf install lsp-plugins-vst3`). Fedora uses `/usr/lib64/` instead of Arch's `/usr/lib/` for system libs — check the actual path after install and adjust symlink targets accordingly. `yabridge`, `surge-xt`, `geonkick`, `sfizz`, `tx16wx` are **not** in the default repos — install from upstream releases or a COPR.
 
 ---
 
@@ -77,18 +94,20 @@ A symlink is enough — the host follows it into the real bundle. This keeps the
 ### REAPER extensions (ReaPack, ReaImGui, SWS, …)
 These are `.so` binaries that REAPER loads at startup (they appear under the **Extensions** menu), not FX plugins. Install into `~/.config/REAPER/UserPlugins/` and **restart REAPER** (not just a rescan).
 
-- **ReaPack** on this system was built from source (`~/reapack-src/`) because the prebuilt binary links the old libxml2 soname. Build flags that worked: `cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=17` (the C++17 pin is required for GCC 16). The CMake install step auto-targets `~/.config/REAPER/UserPlugins/`.
+- **ReaPack** on the Desktop was built from source (`~/reapack-src/`) because Arch's libxml2 broke the prebuilt binary (old libxml2 soname). Build flags that worked: `cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=17` (the C++17 pin is required for GCC 16). The CMake install step auto-targets `~/.config/REAPER/UserPlugins/`. **Laptop:** Fedora 45 still ships `libxml2.so.2`, so the prebuilt binary is expected to work there — try it before building from source.
 - **ReaImGui** prebuilt binary works as-is, but a manual binary-only install is incomplete — the `imgui.lua` API shim must also be placed where `reaper.ImGui_GetBuiltinPath()` points (`~/.config/REAPER/Scripts/ReaTeam Extensions/API/imgui.lua`), or Lua scripts that `require('imgui')` will fail. Installing ReaImGui through ReaPack handles this automatically.
 
 ### ReaScripts / ReaPack packages
 Scripts (`.lua`, `.eel`) are installed via **ReaPack**: `Extensions → ReaPack → Import repositories…` (paste the **raw `index.xml` URL**, not the repo page URL) → `Extensions → ReaPack → Browse packages` → Install. They land in `~/.config/REAPER/Scripts/` and are run from the **Action list** (assign a shortcut to run them).
 
 ### Windows VSTs via yabridge
-yabridge (installed: `yabridge 5.1.1` + `yabridgectl`) bridges Windows VST2/VST3 plugins to Linux hosts. Windows `.dll`s are stored under the Wine prefix (`~/.wine/drive_c/Program Files/Vstplugins/`), and yabridge generates matching `.so` shim files in `~/.vst/yabridge/`. After adding a new Windows plugin:
+yabridge (**Desktop: `yabridge 5.1.1` + `yabridgectl`; Laptop: not installed yet**) bridges Windows VST2/VST3 plugins to Linux hosts. Windows `.dll`s are stored under the Wine prefix (`~/.wine/drive_c/Program Files/Vstplugins/`), and yabridge generates matching `.so` shim files in `~/.vst/yabridge/`. After adding a new Windows plugin:
 ```bash
 yabridgectl sync   # scan Wine prefix and (re)generate .so shims
 ```
 REAPER then sees the bridged `.so` in `~/.vst/yabridge/` and loads the Windows plugin through Wine.
+
+> **Fedora install path (verified state, not yet done on the laptop):** yabridge is not in Fedora repos. Install Wine first (`sudo dnf install wine` — `wine 11.22` available), then use yabridge's prebuilt tarball from GitHub Releases: extract to `~/.local/share/yabridge/` and point `yabridgectl` at it (`yabridgectl add ~/.local/share/yabridge`). yabridgectl ships inside the same tarball.
 
 #### ⚠️ Known issue: bridged plugin GUIs unresponsive under Wayland + Wine 10/11
 On this system REAPER runs under **KDE Plasma on Wayland** (`XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-0`, XWayland available as `DISPLAY=:0`). Wine is `wine-staging 11.19` (Wine 9.22+ introduced a change in editor-window embedding). Symptom: a bridged VST's GUI opens and the plugin's audio works, but the **entire editor window ignores all mouse/keyboard input**. Confirmed affected plugins on this machine: **Kick 2** (VST3 + VST2) and **STFU** (VST3). The plugin itself is fine — this is an embedding/input regression, not a bad install.
@@ -100,7 +119,8 @@ Root cause: yabridge 5.1.1 (latest stable as of Oct 2026) does **not** yet conta
 - Move/resize the editor window first (cursor-offset variant of the bug).
 
 **Real fixes:**
-1. **Run REAPER under an X11 session.** Install `plasma-workspace-x11` (pulls `kwin_x11`; not currently installed), then at the SDDM login screen pick **"Plasma (X11)"** before logging in. Confirm with `echo $XDG_SESSION_TYPE` → `x11`. Under plain X11, yabridge's XEMBED works correctly and all bridged plugin GUIs become interactive. Most robust fix — resolves every bridged plugin at once.
+1. **Run REAPER under an X11 session** (**Garuda**). Install `plasma-workspace-x11` (pulls `kwin_x11`; not currently installed), then at the SDDM login screen pick **"Plasma (X11)"** before logging in. Confirm with `echo $XDG_SESSION_TYPE` → `x11`. Under plain X11, yabridge's XEMBED works correctly and all bridged plugin GUIs become interactive. Most robust fix — resolves every bridged plugin at once.
+   **Fedora:** there is no X11 session to switch to — the laptop's `/usr/share/xsessions/` is empty (Wayland-only). The X11-session fix is unavailable; use fix 2, or run REAPER through a nested X server (`weston --xwayland` / Xephyr) if the dev build doesn't pan out. (Untested on this machine — update when the laptop gets its first bridged plugin.)
 2. **Install yabridge `new-wine10-embedding` dev build** (GitHub Actions automated builds for PR #405). Override `yabridge.path` in `~/.config/yabridgectl/config.toml` to point at the new `yabridge` binary, then `yabridgectl sync`. Keeps the Wayland session but runs a dev yabridge.
 
 > Note: STFU ships VST3-only, so the "try the VST2 build instead" workaround that sometimes helps for Kick 2 is **not** available for STFU.
@@ -153,7 +173,7 @@ The bundle exposes two classes: `Serum 2` (instrument) and `Serum 2 FX`. On firs
 
 ---
 
-## Current inventory
+## Current inventory — Desktop (Garuda Linux)
 
 ### VST3 — `~/.vst3/` (15 entries)
 | Plugin | Install method | Target |
@@ -245,6 +265,20 @@ Sample libraries played by an SFZ player plugin (sforzando / sfizz / TX16Wx). No
 | SalamanderGrandPiano | 1.4G | https://github.com/sfzinstruments/salamander-grand-piano | Grand piano. |
 | SplendidGrandPiano | 145M | https://github.com/sfzinstruments/splendid-grand-piano | Smaller grand piano. |
 | TR-909 Detroit | 5.8M | https://oramics.github.io/sampled/DM/TR-909/Detroit/ (free) | 14× 24-bit/44.1kHz stereo WAV one-shots (Roland TR-909 recorded via API + Neve). Custom `.sfz` at `TR-909 Detroit.sfz` maps all 14 to standard GM drum keys 35-51 (kick×2, snare, rim, clap×2, toms×2, hi-hats×4, crash, ride). Samples in `samples/`; load the `.sfz` in sforzando/sfizz/TX16Wx. Note: `ride.wav` and `tom-l.wav` are coincidentally identical byte size but distinct audio (different MD5s). |
+
+---
+
+## Current inventory — Laptop (Fedora 45)
+
+Fresh install as of 2026-12-03. Only REAPER is on the machine so far — no plugins, no Wine, no yabridge. The tables below get filled in from verified installs during laptop setup (same rules as the desktop: write what's actually installed, not what's planned).
+
+| Item | State |
+|---|---|
+| REAPER | 7.86, installed to `~/opt/reaper/REAPER/` from the official `reaper7.86_linux_x86_64.tar.xz` via `install-reaper.sh --install ~/opt/reaper --integrate-user-desktop`; `reaper` symlinked into `~/.local/bin/`; uninstall via `~/opt/reaper/REAPER/uninstall-reaper.sh` |
+| REAPER config | `~/.config/REAPER/` pre-existed with desktop-synced settings (`vstpath=~/.vst;~/.vst3`, `reapack.ini`, BR.ini) but **no extensions installed** (`UserPlugins/` empty) — ReaPack/SWS/ReaImGui still need installing here |
+| VST3 / LV2 / CLAP / VST2 | none installed (`~/.vst3`, `~/.lv2`, `~/.clap`, `~/.vst` don't exist yet) |
+| Wine / yabridge | not installed |
+| SFZ libraries | none |
 
 ---
 
