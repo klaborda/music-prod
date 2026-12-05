@@ -1,6 +1,6 @@
 # REAPER Plugin Install Guide
 
-Reference for installing audio plugins, with the current inventory of installed plugins per machine. Last updated 2026-12-03.
+Reference for installing audio plugins, with the current inventory of installed plugins per machine. Last updated 2026-12-04.
 
 ## Systems covered
 
@@ -11,7 +11,7 @@ Reference for installing audio plugins, with the current inventory of installed 
 | REAPER | installed (see inventory below) | REAPER 7.86 at `~/opt/reaper/REAPER/`, `reaper` symlinked into `~/.local/bin/` |
 | REAPER config | `~/.config/REAPER/` | `~/.config/REAPER/` — same `vstpath=~/.vst;~/.vst3` scan path; no extensions/scripts installed yet |
 | Display session | KDE Plasma on Wayland (X11 session available) | Wayland only (`/usr/share/xsessions/` is empty — no X11 session option installed) |
-| Wine / yabridge | `wine-staging 11.19` + `yabridge 5.1.1` | not installed (`wine 11.22` is available via `sudo dnf install wine`; yabridge is **not** in Fedora repos) |
+| Wine / yabridge | `wine-staging 11.19` + `yabridge 5.1.1` | Wine 11.22 (staging) + yabridge built from the `new-wine10-embedding` branch (PR #405) — see the laptop's Wayland section below; bridged GUIs need Xephyr there |
 
 Distro-specific steps are marked **Garuda/Arch** or **Fedora** where they differ; everything else applies to both machines.
 
@@ -107,7 +107,7 @@ yabridgectl sync   # scan Wine prefix and (re)generate .so shims
 ```
 REAPER then sees the bridged `.so` in `~/.vst/yabridge/` and loads the Windows plugin through Wine.
 
-> **Fedora install path (verified state, not yet done on the laptop):** yabridge is not in Fedora repos. Install Wine first (`sudo dnf install wine` — `wine 11.22` available), then use yabridge's prebuilt tarball from GitHub Releases: extract to `~/.local/share/yabridge/` and point `yabridgectl` at it (`yabridgectl add ~/.local/share/yabridge`). yabridgectl ships inside the same tarball.
+> **Fedora install path (done 2026-12-04, see the laptop inventory for the full record):** Wine via `dnf install wine`. yabridge is not in Fedora repos and the PR #405 dev build had to be **built from source** (meson + the repo's `cross-wine.conf`; deps `meson wine-devel libxcb-devel xcb-util-wm-devel dbus-devel patch`; everything else comes from meson wraps). yabridgectl must be built from the same tree (`tools/yabridgectl`, cargo) — 5.1.1's release binary panics on `set --path`. Note yabridgectl **does not auto-scan the prefix**: register Windows plugin dirs explicitly with `yabridgectl add`, and remember the runtime chainloader always searches `~/.local/share/yabridge`, so that's the directory that must hold the build you actually want.
 
 #### ⚠️ Known issue: bridged plugin GUIs unresponsive under Wayland + Wine 10/11
 On this system REAPER runs under **KDE Plasma on Wayland** (`XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-0`, XWayland available as `DISPLAY=:0`). Wine is `wine-staging 11.19` (Wine 9.22+ introduced a change in editor-window embedding). Symptom: a bridged VST's GUI opens and the plugin's audio works, but the **entire editor window ignores all mouse/keyboard input**. Confirmed affected plugins on this machine: **Kick 2** (VST3 + VST2) and **STFU** (VST3). The plugin itself is fine — this is an embedding/input regression, not a bad install.
@@ -120,7 +120,7 @@ Root cause: yabridge 5.1.1 (latest stable as of Oct 2026) does **not** yet conta
 
 **Real fixes:**
 1. **Run REAPER under an X11 session** (**Garuda**). Install `plasma-workspace-x11` (pulls `kwin_x11`; not currently installed), then at the SDDM login screen pick **"Plasma (X11)"** before logging in. Confirm with `echo $XDG_SESSION_TYPE` → `x11`. Under plain X11, yabridge's XEMBED works correctly and all bridged plugin GUIs become interactive. Most robust fix — resolves every bridged plugin at once.
-   **Fedora:** there is no X11 session to switch to — the laptop's `/usr/share/xsessions/` is empty (Wayland-only). The X11-session fix is unavailable; use fix 2, or run REAPER through a nested X server (`weston --xwayland` / Xephyr) if the dev build doesn't pan out. (Untested on this machine — update when the laptop gets its first bridged plugin.)
+   **Fedora:** there is no X11 session to switch to — the laptop is Wayland-only. **Tested 2026-12-04:** the yabridge dev build (fix 2) alone does *not* fix embedded GUIs under niri + xwayland-satellite — the editor renders completely blank and Wine popups are unmanaged/unclickable. What works there: licensing plugins without any GUI (e.g. dropping Valhalla's `.vkeyfile` next to the plugin files in the prefix), and running REAPER inside a nested X server for anything that truly needs a bridged GUI — full recipe in the laptop inventory's "niri + xwayland-satellite" section.
 2. **Install yabridge `new-wine10-embedding` dev build** (GitHub Actions automated builds for PR #405). Override `yabridge.path` in `~/.config/yabridgectl/config.toml` to point at the new `yabridge` binary, then `yabridgectl sync`. Keeps the Wayland session but runs a dev yabridge.
 
 > Note: STFU ships VST3-only, so the "try the VST2 build instead" workaround that sometimes helps for Kick 2 is **not** available for STFU.
@@ -270,15 +270,108 @@ Sample libraries played by an SFZ player plugin (sforzando / sfizz / TX16Wx). No
 
 ## Current inventory — Laptop (Fedora 45)
 
-Fresh install as of 2026-12-03. Only REAPER is on the machine so far — no plugins, no Wine, no yabridge. The tables below get filled in from verified installs during laptop setup (same rules as the desktop: write what's actually installed, not what's planned).
+Laptop setup started 2026-12-03 and largely completed 2026-12-04. REAPER plus the full native plugin set selected from the desktop inventory are installed; Wine/yabridge is set up with the first bridged plugins authorized. The tables below reflect verified installs (same rule as the desktop: write what's actually installed, not what's planned).
 
-| Item | State |
-|---|---|
-| REAPER | 7.86, installed to `~/opt/reaper/REAPER/` from the official `reaper7.86_linux_x86_64.tar.xz` via `install-reaper.sh --install ~/opt/reaper --integrate-user-desktop`; `reaper` symlinked into `~/.local/bin/`; uninstall via `~/opt/reaper/REAPER/uninstall-reaper.sh` |
-| REAPER config | `~/.config/REAPER/` pre-existed with desktop-synced settings (`vstpath=~/.vst;~/.vst3`, `reapack.ini`, BR.ini) but **no extensions installed** (`UserPlugins/` empty) — ReaPack/SWS/ReaImGui still need installing here |
-| VST3 / LV2 / CLAP / VST2 | none installed (`~/.vst3`, `~/.lv2`, `~/.clap`, `~/.vst` don't exist yet) |
-| Wine / yabridge | not installed |
-| SFZ libraries | none |
+### REAPER extensions — `~/.config/REAPER/UserPlugins/`
+| Extension | Version | Install method | Notes |
+|---|---|---|---|
+| ReaPack | 1.2.6 | Prebuilt binary (GitHub `cfillion/reapack` releases) | Unlike the desktop, **no source build needed** — Fedora 45 ships `libxml2.so.2`, so the prebuilt `.so` resolves cleanly. |
+| SWS | 2.14.0.7 | Prebuilt `sws-2.14.0.7-Linux-x86_64-9daba634.tar.xz` (sws-extension.org pre-release dir) | Extracted over `~/.config/REAPER/`: `reaper_sws-x86_64.so` → `UserPlugins/`, `sws_python*.py` → `Scripts/`, groove files → `Data/Grooves/`. ldd clean. |
+| ReaFruit MIDI Editor | 1.2.x | ReaPack repo `https://reafruit.app/reapack/index.xml` | FL Studio-style piano roll. Ships its **own** ReaImGui (`reafruit_imgui-x86_64.so`) — no separate ReaImGui/`imgui.lua` install needed. Set as default MIDI editor via Preferences → Mouse Modifiers → Media item → double click → "ReaFruit MIDI Editor: Open editor or media item properties (mouse modifier)". |
+
+### VST3 — `~/.vst3/` (15 entries)
+| Plugin | Install method | Target |
+|---|---|---|
+| BYOD 1.3.0 | Bundle (copy, from GitHub release .deb) | `~/.vst3/BYOD.vst3` |
+| Dexed 1.1.1 | Bundle (copy) | `~/.vst3/Dexed.vst3` — VST3+CLAP+standalone only, **no LV2 build upstream** |
+| GATE-12 1.3.3 | Bundle (copy) | `~/.vst3/GATE-12.vst3` |
+| Geonkick 3.9.1 | Bundle (copy) | `~/.vst3/Geonkick.vst3` — presets in `~/.local/share/geonkick/presets/` |
+| LSP Plugins 1.2.37 | Symlink → system | `/usr/lib64/vst3/lsp-plugins.vst3` — via `dnf install lsp-plugins-vst3` (note: **lib64** on Fedora, not Arch's `/usr/lib/`) |
+| Nekobi 1.7 | Bundle (copy, DPF-Plugins v1.7) | `~/.vst3/Nekobi.vst3` |
+| PaulXStretch 1.6.0 | Bundle (copy, **built from source**) | `~/.vst3/PaulXStretch.vst3` — built with `cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=17` at `~/MusicProduction/paulxstretch/paulxstretch-1.6.0/`; JUCE X11 fix patch (commit 4f9a9c7b) applied to `deps/juce` (the `BREAKING-CHANGES.txt` doc hunk doesn't apply — harmless, skip it); standalone at `~/.local/bin/paulxstretch` |
+| niner 1.0.1 | Bundle (copy) | `~/.vst3/niner.vst3` — kick drum synth (Hyperfocus DSP), VST3+CLAP+standalone |
+| Serum 2 | Bundle (copy) | `~/.vst3/Serum2.vst3` — Linux Beta build 26-10-01 (`66155f1`), from `~/MusicProduction/Installers/Linux/` on the optimus mount; presets 2.1.4 extracted to `~/Documents/Xfer/Serum 2 Presets/`. ldd clean. X11-only — use the Xephyr REAPER if the GUI misbehaves under niri. |
+| sfizz 1.2.3 | Bundle (copy, from COPR RPM) | `~/.vst3/sfizz.vst3` — GitHub stopped shipping Linux plugin prebuilts after 0.5.1; source was the **ycollet/audinux** COPR (fedora-42 RPMs, extracted with `rpm2cpio \| cpio`). No CLAP format exists upstream. |
+| sforzando 1.982 | Symlink → extracted debs | `~/.vst3/sforzando.vst3` → `~/MusicProduction/sforzando/app/usr/lib/vst3/…` — upstream 1.982 ships **.deb files**, not an AppImage; extracted into the same `app/` tree layout the desktop's AppImage produced. Aria engine wired user-local via `~/.config/Plogue/{Aria,sforzando}/.config`; `sudo ln -sfn ~/MusicProduction/sforzando/app/opt/Plogue /opt/Plogue` resolves the products registry too. Standalone GUI needs **`gtkmm3.0`** (with a dot — `gtkmm30` does not exist on Fedora 45). |
+| Surge XT 1.3.4 | Bundle (copy) | `~/.vst3/Surge XT.vst3` — from surge-synthesizer/releases-xt; factory data in `~/.local/share/Surge XT/` |
+| Surge XT Effects 1.3.4 | Bundle (copy) | `~/.vst3/Surge XT Effects.vst3` |
+| ValhallaRoom 2.0.5 | yabridge shim | `~/.vst3/yabridge/ValhallaRoom.vst3` — see bridged section below |
+| ValhallaVintageVerb 4.0.5 | yabridge shim | `~/.vst3/yabridge/ValhallaVintageVerb.vst3` |
+| Vital 1.6.4 | Symlink → system (RPM) | `/usr/lib/vst3/Vital.vst3` — installed **system-wide via the official RPM** (`dnf install ~/MusicProduction/VitalInstaller.rpm`), which drops standalone (`/usr/bin/Vital`), VST3, CLAP and VST2; bundles symlinked into the user scan paths. Factory content `~/MusicProduction/FactoryContent.vitalbank` (load once via Vital's UI). |
+
+### LV2 — `~/.lv2/` (7 entries)
+| Plugin | Install method | Target |
+|---|---|---|
+| BYOD | Bundle (copy) | `~/.lv2/BYOD.lv2` |
+| GATE-12 | Bundle (copy) | `~/.lv2/GATE-12.lv2` |
+| Geonkick | Bundle (copy) | `~/.lv2/geonkick.lv2` (lowercase, upstream's naming) |
+| Nekobi | Bundle (copy) | `~/.lv2/Nekobi.lv2` |
+| sfizz | Bundle (copy) | `~/.lv2/sfizz.lv2` |
+| Surge XT | Bundle (copy) | `~/.lv2/Surge XT.lv2` |
+| Surge XT Effects | Bundle (copy) | `~/.lv2/Surge XT Effects.lv2` |
+
+### CLAP — `~/.clap/` (9 entries)
+| Plugin | Install method | Target |
+|---|---|---|
+| BYOD | File (copy) | `~/.clap/BYOD.clap` |
+| Dexed | File (copy) | `~/.clap/Dexed.clap` |
+| Nekobi | File (copy) | `~/.clap/Nekobi.clap` |
+| niner | File (copy) | `~/.clap/niner.clap` |
+| PaulXStretch | File (copy) | `~/.clap/PaulXStretch.clap` |
+| sforzando | Symlink → extracted debs | `~/.clap/sforzando.clap` → `~/MusicProduction/sforzando/app/usr/lib/clap/…` |
+| Surge XT | File (copy) | `~/.clap/Surge XT.clap` |
+| Surge XT Effects | File (copy) | `~/.clap/Surge XT Effects.clap` |
+| Vital | Symlink → system (RPM) | `/usr/lib/clap/Vital.clap` |
+
+### VST2 (native Linux) — `~/.vst/` (3 entries)
+| Plugin | Install method | Target | Notes |
+|---|---|---|---|
+| Nekobi | File (copy) | `~/.vst/Nekobi.so` | From DPF-Plugins v1.7 |
+| Sitala 1.0.9 | Extracted from `.deb` (copy) | `~/.vst/Sitala.so` | Needs `libcurl-gnutls.so.4` (not in Fedora repos): shim at `~/.local/lib/libcurl-gnutls.so.4 → /usr/lib64/libcurl.so.4`, and `~/.local/bin/reaper` is a wrapper script exporting `LD_LIBRARY_PATH=~/.local/lib` before exec'ing the real binary (`~/.local/bin/reaper.real`). Standalone + factory kits in `~/.local/share/sitala/kits/`. |
+| Vital | Symlink → system (RPM) | `/usr/lib/vst/Vital.so` |
+
+### VST2/VST3 (Windows, via yabridge) — 64-bit only
+Windows plugin files live in the Wine prefix; yabridge generates `.so` shims in `~/.vst3/yabridge/` and `~/.vst/yabridge/`. Re-run yabridgectl sync (see setup notes below) after adding one. All installed silently on 2026-12-04.
+
+| Plugin | Version | Windows location in prefix | Notes |
+|---|---|---|---|
+| ValhallaRoom | 2.0.5 | `Program Files/Common Files/VST3/` + `VST2/ValhallaRoom_x64.dll` | Inno silent: `wine ValhallaRoomWin_V2_0_5.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`. **License:** `.vkeyfile` in the same folder as the plugin files authorizes silently on load — no GUI dialog needed. |
+| ValhallaVintageVerb | 4.0.5 | same layout as Room | Same silent install + adjacent-keyfile licensing. |
+| STFU | 1.0.4 | `Common Files/VST3/STFU.vst3` | Inno silent. VST3-only. |
+| SPAN | 3.24 | `Common Files/VST3/SPAN.vst3` + `Common Files/VST2/Voxengo/SPAN.dll` | **Inno**, not NSIS as the desktop recipe said — use `/VERYSILENT` (the desktop's `/S` note is wrong for this installer). Both formats got bridged. |
+| Kick 2 | 1.1.7 | `Common Files/VST3/Kick 2 x64.vst3` + `Program Files/Vstplugins/Kick 2 x64.dll` | NSIS `/S` works. Zip from the optimus mount; GUI (kit editing) needs Xephyr. |
+| ISOL8 | 2.9.4 | `Common Files/VST3/TBProAudio/ISOL8.vst3` | Inno silent (desktop's exact recipe). Also drops VST2 + AAX elsewhere in the prefix — left unbridged. |
+| Iota Mini | 1.x | `Common Files/VST3/Iota Mini.vst3` + `Program Files/Vstplugins/Iota Mini.dll` | No installer — raw files copied from the zip. Presets at `~/MusicProduction/Iota-Mini-PC/Iota-Mini-PC/Iota Mini Presets/` — **do not move**; point the plugin there on first load (prompt → Xephyr REAPER). |
+| Cthulhu | 1.2.4.2 | `Program Files (x86)/Common Files/VST3/Cthulhu_x64.dll` | Xfer NSIS installers **ignore `/S`** — must be clicked through inside the Xephyr session. Installed into the `(x86)` tree. |
+| LFO Tool | 1.7.6 | `Program Files (x86)/Common Files/VST3/LFOTool_x64.dll` | Same as Cthulhu (Xfer NSIS, GUI install in Xephyr). |
+
+**32-bit note:** the Xfer/ISOL8 installers also drop 32-bit DLLs in the `(x86)` tree. The laptop's yabridge is built **without** bitbridge support (`-Dbitbridge=false`), so those are blacklisted in yabridgectl and their shims deleted — only 64-bit plugins are bridged. If a 32-bit-only plugin is ever needed, rebuild with `-Dbitbridge=true` (requires 32-bit wine devel libs).
+
+### SFZ / sample libraries — `~/MusicProduction/sfz-libraries/` (4 libraries, copied 2026-12-04 from the optimus mount)
+Same four libraries as the desktop (see the desktop SFZ section above for sources and details): **Big Rusty Drums** (707M, `Big Rusty Drums.bank.xml` for sforzando), **SalamanderGrandPiano** (1.4G, `Salamander Grand Piano V3.sfz`), **SplendidGrandPiano** (145M, `Splendid Grand Piano.sfz`), **TR-909 Detroit** (5.8M). The mount's TR-909 folder shipped raw `samples/` only — the GM-mapped `TR-909 Detroit.sfz` was recreated on the laptop (kick×2 → 35/36, rim 37, snare 38, claps 39/40, tom-l 41, hi-hats 42/43/44/46, tom-h 48, crash 49, ride 51; load in sforzando/sfizz).
+
+### Wine / yabridge setup (laptop-specific, verified 2026-12-04)
+
+- Wine: `dnf install wine` → wine-staging 11.22.
+- yabridge: **built from source**, branch `new-wine10-embedding` (PR #405) at `~/MusicProduction/yabridge/src/` — `meson setup build --buildtype=release --cross-file=cross-wine.conf --unity=on --unity-size=1000 -Dbitbridge=false` + `ninja -C build`. Build deps: `meson wine-devel libxcb-devel xcb-util-wm-devel dbus-devel patch` (bitsery/function2/ghc_filesystem/asio come from meson wraps). The built libs + hosts were copied to `~/MusicProduction/yabridge/dev/` **and to `~/.local/share/yabridge/`** — the chainloader searches `~/.local/share/yabridge` at runtime regardless of what yabridgectl's config says, so that directory must contain the build you want. Stock 5.1.1 backed up at `~/.local/share/yabridge-5.1.1.bak`.
+- yabridgectl: also built from the same branch (`tools/yabridgectl`, `cargo build --release`) because 5.1.1's `set --path` panics (clap bug). **yabridgectl does not auto-scan the Wine prefix** — the Windows plugin dirs must be registered: `yabridgectl add` for `Program Files/Common Files/VST3`, `Program Files/Common Files/VST2`, **and `Program Files (x86)/Common Files/VST3`** (Xfer installers put their DLLs there). 32-bit plugins (Cthulhu.dll, LFOTool.dll, ISOL8 32-bit VST3) are blacklisted — this build has no bitbridge.
+- memlock: yabridge warns "low memory locking limit" (Fedora default 8 MB). Fixed via `/etc/security/limits.d/audio.conf` → `klaborda - memlock unlimited` (applies at next login).
+
+### ⚠️ Bridged plugin GUIs on the laptop: niri + xwayland-satellite (updated 2026-12-04)
+The laptop's session is **niri** (Wayland) with **xwayland-satellite** bridging X11 apps. Under this setup a bridged plugin's editor window opens but renders **completely blank** — and Wine popups (e.g. Valhalla's license file browser) appear unmanaged: half off-screen, unclickable, not Alt-Tabbable. This is worse than the desktop's KWin "unresponsive but drawn" variant, and **the yabridge PR #405 dev build does not fix it** (built and tested 2026-12-04).
+
+**Workarounds that work:**
+1. **License without any GUI** — for Valhalla plugins, drop the `.vkeyfile` into the same prefix folder as the plugin files (see bridged table above). Authorization is silent; no dialog ever needed.
+2. **Run REAPER inside a nested X server** for anything that truly needs a bridged GUI (tested working 2026-12-04):
+   ```bash
+   sudo dnf install xorg-x11-server-Xephyr openbox   # once
+   Xephyr :1 -screen 1800x1000 &
+   DISPLAY=:1 openbox &
+   DISPLAY=:1 ~/opt/reaper/REAPER/reaper &
+   ```
+   All plugin GUIs render and take input inside the Xephyr window (Ctrl+Shift escapes mouse grab). Audio, licensing and project state are shared with the normal session — this is only needed when a bridged GUI must be *seen*.
+
+The desktop's fixes (X11 session switch, yabridge dev build) don't transfer: the laptop has no X11 session option, and the dev build alone doesn't help under satellite.
 
 ---
 
