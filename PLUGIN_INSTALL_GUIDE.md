@@ -1,6 +1,6 @@
 # REAPER Plugin Install Guide
 
-Reference for installing audio plugins, with the current inventory of installed plugins per machine. Last updated 2026-12-04.
+Reference for installing audio plugins, with the current inventory of installed plugins per machine. Last updated 2026-12-04 (laptop setup complete).
 
 ## Systems covered
 
@@ -341,7 +341,7 @@ Windows plugin files live in the Wine prefix; yabridge generates `.so` shims in 
 | SPAN | 3.24 | `Common Files/VST3/SPAN.vst3` + `Common Files/VST2/Voxengo/SPAN.dll` | **Inno**, not NSIS as the desktop recipe said — use `/VERYSILENT` (the desktop's `/S` note is wrong for this installer). Both formats got bridged. |
 | Kick 2 | 1.1.7 | `Common Files/VST3/Kick 2 x64.vst3` + `Program Files/Vstplugins/Kick 2 x64.dll` | NSIS `/S` works. Zip from the optimus mount; GUI (kit editing) needs Xephyr. |
 | ISOL8 | 2.9.4 | `Common Files/VST3/TBProAudio/ISOL8.vst3` | Inno silent (desktop's exact recipe). Also drops VST2 + AAX elsewhere in the prefix — left unbridged. |
-| Iota Mini | 1.x | `Common Files/VST3/Iota Mini.vst3` + `Program Files/Vstplugins/Iota Mini.dll` | No installer — raw files copied from the zip. Presets at `~/MusicProduction/Iota-Mini-PC/Iota-Mini-PC/Iota Mini Presets/` — **do not move**; point the plugin there on first load (prompt → Xephyr REAPER). |
+| Iota Mini | 1.x | `Common Files/VST3/Iota Mini.vst3` + `Program Files/Vstplugins/Iota Mini.dll` | No installer — raw files copied from the zip. Presets at `~/MusicProduction/Iota-Mini-PC/Iota-Mini-PC/Iota Mini Presets/` (the `.mse` banks are in its `Factory Presets/` subfolder) — **do not move**. First-load "choose folder" prompt completed 2026-12-04 in the Xephyr REAPER; path persisted in the prefix at `AppData/Roaming/Maize Sampler Player/pluginsettings.dat` (Iota is a Maize Sampler product). |
 | Cthulhu | 1.2.4.2 | `Program Files (x86)/Common Files/VST3/Cthulhu_x64.dll` | Xfer NSIS installers **ignore `/S`** — must be clicked through inside the Xephyr session. Installed into the `(x86)` tree. |
 | LFO Tool | 1.7.6 | `Program Files (x86)/Common Files/VST3/LFOTool_x64.dll` | Same as Cthulhu (Xfer NSIS, GUI install in Xephyr). |
 
